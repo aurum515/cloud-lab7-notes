@@ -18,7 +18,7 @@ def get_conn():
 
 @app.get('/health')
 def health():
-    return jsonify(status='ok')
+    return jsonify(status='ok', version='2.0')
 
 
 @app.get('/notes')
@@ -35,3 +35,4 @@ def add_note():
         cur.execute('INSERT INTO notes (title, body) VALUES (%s, %s) RETURNING id',
                     (data['title'], data.get('body', '')))
         return jsonify(id=cur.fetchone()[0]), 201
+
