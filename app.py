@@ -5,6 +5,9 @@ from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
+if os.environ.get('KUBERNETES_SERVICE_HOST'):
+    raise RuntimeError('Simulated crash on Kubernetes startup')
+
 
 def get_conn():
     return psycopg2.connect(
