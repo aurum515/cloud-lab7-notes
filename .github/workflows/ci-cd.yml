@@ -1,0 +1,57 @@
+﻿name: ci-cd
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/notes-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pytest flake8
+      - run: flake8 app.py --max-line-length 100
+      - run: pytest -q
+
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Настроить kubeconfig
+        run: |
+          mkdir -p ~/.kube
+          echo '${{ secrets.KUBE_CONFIG }}' | base64 -d > ~/.kube/config
+      - name: Выкатить новую версию
+        run: |
+          kubectl -n notes set image deployment/notes-app app=${{ env.IMAGE }}:${{ github.sha }}
+          kubectl -n notes rollout status deployment/notes-app --timeout=120s
+      - name: Откат при неудаче
+        if: failure()
+        run: kubectl -n notes rollout undo deployment/notes-app
