@@ -1,4 +1,4 @@
-﻿import os
+import os
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from flask import Flask, jsonify, request
@@ -35,4 +35,3 @@ def add_note():
         cur.execute('INSERT INTO notes (title, body) VALUES (%s, %s) RETURNING id',
                     (data['title'], data.get('body', '')))
         return jsonify(id=cur.fetchone()[0]), 201
-
